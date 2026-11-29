@@ -146,7 +146,6 @@
     font-size: clamp(1rem, 3vw, 1.15rem);
   }
 
-  /* Scrollbar elegante dentro de la carta */
   .letter::-webkit-scrollbar {
     width: 6px;
   }
@@ -156,6 +155,138 @@
   .letter::-webkit-scrollbar-thumb {
     background: rgba(233, 30, 99, 0.3);
     border-radius: 3px;
+  }
+
+  /* === PANTALLA DE BLOQUEO === */
+  .lock-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 50%, #f48fb1 100%);
+    transition: opacity 0.8s ease, visibility 0.8s ease;
+  }
+
+  .lock-screen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .lock-card {
+    background: #fffaf5;
+    max-width: 480px;
+    width: 100%;
+    padding: clamp(30px, 6vw, 50px) clamp(25px, 5vw, 45px);
+    border-radius: 16px;
+    box-shadow:
+      0 15px 50px rgba(194, 24, 91, 0.3),
+      0 2px 8px rgba(0, 0, 0, 0.08);
+    border: 1px solid #f8bbd0;
+    text-align: center;
+    animation: appear 1s ease-out;
+  }
+
+  .lock-card .lock-icon {
+    font-size: clamp(2.5rem, 10vw, 3.5rem);
+    display: block;
+    margin-bottom: 20px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+  }
+
+  .lock-card h2 {
+    font-family: 'Brush Script MT', 'Segoe Script', cursive;
+    font-size: clamp(1.6rem, 5.5vw, 2.2rem);
+    color: #c2185b;
+    margin-bottom: 15px;
+    font-weight: normal;
+  }
+
+  .lock-card p {
+    font-size: clamp(0.95rem, 2.8vw, 1.05rem);
+    line-height: 1.7;
+    color: #4e342e;
+    margin-bottom: 22px;
+  }
+
+  .lock-card .fecha-destacada {
+    display: inline-block;
+    background: rgba(233, 30, 99, 0.1);
+    color: #c2185b;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-weight: bold;
+    font-size: clamp(0.9rem, 2.6vw, 1rem);
+    margin-bottom: 25px;
+  }
+
+  .lock-card .buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 10px;
+  }
+
+  .btn {
+    border: none;
+    padding: 14px 24px;
+    border-radius: 30px;
+    font-size: clamp(0.9rem, 2.8vw, 1rem);
+    font-family: 'Georgia', serif;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s;
+    font-weight: 600;
+  }
+
+  .btn:hover {
+    transform: translateY(-2px);
+  }
+
+  .btn:active {
+    transform: translateY(0);
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #e91e63, #c2185b);
+    color: white;
+    box-shadow: 0 4px 15px rgba(233, 30, 99, 0.4);
+  }
+
+  .btn-primary:hover {
+    box-shadow: 0 6px 20px rgba(233, 30, 99, 0.5);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: #c2185b;
+    border: 1.5px solid #f8bbd0;
+  }
+
+  .btn-secondary:hover {
+    background: rgba(248, 187, 208, 0.2);
+  }
+
+  .notif-status {
+    margin-top: 18px;
+    font-size: clamp(0.8rem, 2.4vw, 0.9rem);
+    color: #c2185b;
+    min-height: 1.2em;
+  }
+
+  .notif-status.error {
+    color: #b71c1c;
+  }
+
+  .notif-status.ok {
+    color: #2e7d32;
   }
 
   @media (max-width: 480px) {
@@ -175,9 +306,26 @@
 </head>
 <body>
 
+  <!-- Fondo de corazones (siempre visible) -->
   <div class="hearts-container" id="hearts"></div>
 
-  <article class="letter">
+  <!-- PANTALLA DE BLOQUEO -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-card">
+      <span class="lock-icon">🔒</span>
+      <h2>Una sorpresa te espera...</h2>
+      <p>Esta carta se abrirá automáticamente:</p>
+      <div class="fecha-destacada">28 de noviembre de 2026 · 16:00 hs (Argentina)</div>
+      <div class="buttons">
+        <button class="btn btn-primary" id="btnNotif">🔔 Sí, recordarme</button>
+        <button class="btn btn-secondary" id="btnNoNotif">No, gracias</button>
+      </div>
+      <div class="notif-status" id="notifStatus"></div>
+    </div>
+  </div>
+
+  <!-- CARTA (oculta hasta que llegue la fecha) -->
+  <article class="letter" id="letter" style="display: none;">
     <h1>Para Lula 💖</h1>
     <p>
       Feliz cumple, Lu... Tenerte como mejor amiga es de las mejores cosas que me pasaron y de las que más valoro. Admiro tu forma de ser, tu compañía y la confianza que tenemos.
@@ -192,6 +340,20 @@
   </article>
 
   <script>
+    // ============================================================
+    // CONFIGURACIÓN DE LA FECHA DE APERTURA
+    // 28 de noviembre de 2026, 16:00 hs hora Argentina (UTC-3)
+    // En UTC esto equivale a: 28/11/2026 19:00 UTC
+    // ============================================================
+    const OPEN_DATE = new Date('2026-11-28T19:00:00Z'); // 16:00 ART = 19:00 UTC
+
+    const lockScreen = document.getElementById('lockScreen');
+    const letter = document.getElementById('letter');
+    const btnNotif = document.getElementById('btnNotif');
+    const btnNoNotif = document.getElementById('btnNoNotif');
+    const notifStatus = document.getElementById('notifStatus');
+
+    // --- Corazones animados ---
     const container = document.getElementById('hearts');
     const heartSymbols = ['❤️', '💖', '💕', '💗', '💓', '💞'];
     const isMobile = window.innerWidth < 600;
@@ -201,34 +363,114 @@
       const heart = document.createElement('span');
       heart.className = 'heart';
       heart.textContent = heartSymbols[Math.floor(Math.random() * heartSymbols.length)];
-
       const size = Math.random() * (isMobile ? 18 : 26) + 12;
       heart.style.fontSize = size + 'px';
       heart.style.left = Math.random() * 100 + 'vw';
-
-      const duration = Math.random() * 8 + 7; // entre 7 y 15s
+      const duration = Math.random() * 8 + 7;
       const delay = Math.random() * 10;
       heart.style.animationDuration = duration + 's';
       heart.style.animationDelay = '-' + delay + 's';
-
       container.appendChild(heart);
     }
+    for (let i = 0; i < HEART_COUNT; i++) createHeart();
 
-    for (let i = 0; i < HEART_COUNT; i++) {
-      createHeart();
+    // --- Verificar si ya se puede abrir ---
+    function checkOpen() {
+      const now = new Date();
+      if (now >= OPEN_DATE) {
+        openLetter();
+        return true;
+      }
+      return false;
     }
 
-    // Reposición al cambiar tamaño para mantener rendimiento
-    let resizeTimer;
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        const shouldBeMobile = window.innerWidth < 600;
-        if (shouldBeMobile !== isMobile) {
-          location.reload();
-        }
-      }, 400);
+    function openLetter() {
+      lockScreen.classList.add('hidden');
+      setTimeout(() => {
+        letter.style.display = 'block';
+        lockScreen.style.display = 'none';
+      }, 800);
+    }
+
+    // --- Programar notificación ---
+    async function scheduleNotification() {
+      if (!('Notification' in window)) {
+        notifStatus.textContent = '❌ Tu navegador no soporta notificaciones.';
+        notifStatus.className = 'notif-status error';
+        return;
+      }
+
+      let permission = Notification.permission;
+      if (permission === 'default') {
+        permission = await Notification.requestPermission();
+      }
+
+      if (permission !== 'granted') {
+        notifStatus.textContent = '❌ No se activó la notificación. Podés abrirla igual cuando llegue el día.';
+        notifStatus.className = 'notif-status error';
+        return;
+      }
+
+      // Guardar en localStorage el recordatorio
+      try {
+        localStorage.setItem('lula_recordatorio', OPEN_DATE.toISOString());
+        localStorage.setItem('lula_recordatorio_nombre', 'Carta para Lula');
+        notifStatus.textContent = '✅ ¡Listo! Te va a llegar un recordatorio ese día a las 16:00 hs.';
+        notifStatus.className = 'notif-status ok';
+      } catch (e) {
+        notifStatus.textContent = '⚠️ No se pudo guardar el recordatorio, pero la carta se abrirá sola.';
+        notifStatus.className = 'notif-status error';
+      }
+
+      // Programar con setTimeout si el navegador va a estar abierto
+      // (limitación de navegadores: solo funciona si la pestaña está abierta)
+      const msUntilOpen = OPEN_DATE.getTime() - Date.now();
+      if (msUntilOpen > 0 && msUntilOpen < 2147483647) {
+        setTimeout(() => {
+          if (Notification.permission === 'granted') {
+            new Notification('💌 ¡Ya podés abrir tu carta, Lula!', {
+              body: 'La sorpresa te espera. Abrí la página para leerla 💖',
+              icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="80" font-size="80">💌</text></svg>',
+              tag: 'lula-carta'
+            });
+          }
+          // También abrir la carta si la página sigue abierta
+          openLetter();
+        }, msUntilOpen);
+      }
+    }
+
+    // --- Manejo de botones ---
+    btnNotif.addEventListener('click', async () => {
+      await scheduleNotification();
     });
+
+    btnNoNotif.addEventListener('click', () => {
+      notifStatus.textContent = 'Está bien. ¡Igual la carta se va a abrir sola ese día! 💖';
+      notifStatus.className = 'notif-status';
+    });
+
+    // --- Inicialización ---
+    // Si ya pasó la fecha, abrir directamente
+    if (!checkOpen()) {
+      // Si el usuario ya había aceptado notificación antes, reprogramar
+      const saved = localStorage.getItem('lula_recordatorio');
+      if (saved) {
+        const msUntilOpen = OPEN_DATE.getTime() - Date.now();
+        if (msUntilOpen > 0 && msUntilOpen < 2147483647 && Notification.permission === 'granted') {
+          setTimeout(() => {
+            new Notification('💌 ¡Ya podés abrir tu carta, Lula!', {
+              body: 'La sorpresa te espera. Abrí la página para leerla 💖',
+              tag: 'lula-carta'
+            });
+            openLetter();
+          }, msUntilOpen);
+        }
+      }
+      // Mostrar la pantalla de bloqueo
+      lockScreen.style.display = 'flex';
+      letter.style.display = 'none';
+    }
   </script>
 
 </body>
